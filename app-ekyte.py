@@ -329,20 +329,15 @@ def verificar_parada():
     if stop_requested:
         raise InterruptedError("Automação abortada manualmente pelo usuário.")
 
-def aguardar_com_retry(locator, timeout_ms=60000):
-    """Aguarda um locator com timeout. Se expirar, exibe modal perguntando ao usuário."""
+def aguardar_sem_limite(locator):
+    """Aguarda um locator sem limite de tempo, checando parada manual periodicamente."""
     while True:
         verificar_parada()
         try:
-            locator.wait_for(timeout=timeout_ms)
+            locator.wait_for(timeout=2000)
             return
         except PlaywrightTimeout:
-            log_to_ui("⏳ Tempo excedido (60s). Aguardando decisão do usuário...")
-            continuar = eel.pedirAguardoTimeout()()
-            if continuar:
-                log_to_ui("🔄 Esperando mais 60 segundos...")
-                continue
-            raise InterruptedError("Automação cancelada pelo usuário após timeout.")
+            continue
 
 def extrair_workspace_da_pasta(caminho_pasta):
     try:
@@ -766,7 +761,7 @@ def rodar_automacao_core(email, senha, pasta_imagens, conteudo_texto, modo_invis
                                 current_count = str(i + 1)
                                 log_to_ui(f"   ⏳ Enviando arquivo {current_count}/{len(imagens)}...")
                                 
-                                aguardar_com_retry(page.locator(f"xpath=//div[contains(@class, 'number-ball')]/span[text()='{current_count}']"), 60000)
+                                aguardar_sem_limite(page.locator(f"xpath=//div[contains(@class, 'number-ball')]/span[text()='{current_count}']"))
                                 page.wait_for_timeout(1500)
                                 
                             log_to_ui("   ✅ Upload do Carrossel concluído.")
@@ -788,7 +783,7 @@ def rodar_automacao_core(email, senha, pasta_imagens, conteudo_texto, modo_invis
                             log_to_ui(f"   ⏳ Aguardando upload ({qtd_imagens} arquivo(s))...")
                             verificar_parada()
                             
-                            aguardar_com_retry(page.locator(f"xpath=//div[contains(@class, 'number-ball')]/span[text()='{qtd_imagens}']"), 60000)
+                            aguardar_sem_limite(page.locator(f"xpath=//div[contains(@class, 'number-ball')]/span[text()='{qtd_imagens}']"))
                             page.wait_for_timeout(1500)
                             verificar_parada()
                             

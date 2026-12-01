@@ -164,10 +164,9 @@ O design segue o conceito de **Dashboard Moderno** inspirado em painéis de cont
 - **Tamanho:** `.icon` 18×18px (títulos), `.btn .icon` e `.btn-icon .icon` 16×16px
 - **Sem dependência externa:** 100% offline, sem CDNs ou fontes de terceiros, com herança natural de cor via `currentColor`
 
-### 5.7 Textarea Configurável & Modal de Timeout
+### 5.7 Textarea Configurável
 
 - **Planejamento (`#texto-docs`):** Altura inicial controlada por `--plan-height` (`360px` padrão), com `resize: vertical` (`min-height: 120px`, `max-height: 70vh`) e persistência automática via `config.json`.
-- **Modal de Timeout (`.modal-overlay` / `.modal-box`):** Sobreposição com `backdrop-filter: blur(4px)`, card em `--bg-card` com borda `--border-subtle`, e botões **Esperar mais 60s** (`.btn-primary`) e **Cancelar automação** (`.btn-danger`).
 
 ---
 

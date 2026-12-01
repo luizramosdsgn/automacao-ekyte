@@ -40,10 +40,10 @@ Antes de compilar, você deve avisar ao Playwright que o navegador será embutid
 $env:PLAYWRIGHT_BROWSERS_PATH="0"
 ```
 
-### Passo 2.2: Compilar a Aplicação Web (Eel)
+### Passo 2.2: Compilar o App eKyte (Eel)
 Para gerar o executável da interface web (HTML/CSS/JS), precisamos dizer ao PyInstaller para incluir a pasta `web` no empacotamento:
 ```powershell
-python -m PyInstaller --noconsole --onefile --add-data "web;web" app_web.py
+python -m PyInstaller --noconsole --onefile --add-data "web;web" app-ekyte.py
 ```
 
 ---
@@ -52,7 +52,7 @@ python -m PyInstaller --noconsole --onefile --add-data "web;web" app_web.py
 
 1. Aguarde o terminal exibir a mensagem `Building EXE from EXE-00.toc completed successfully.`.
 2. Acesse a pasta **`dist`** que foi criada na raiz do seu projeto.
-3. Lá dentro, você encontrará o arquivo `app_web.exe`.
+3. Lá dentro, você encontrará o arquivo `app-ekyte.exe`.
 4. **IMPORTANTE:** Para enviar este arquivo para a sua equipe (via WhatsApp, E-mail, Drive), **compacte-o em `.zip` ou `.rar` primeiro**, pois muitos serviços bloqueiam o envio direto de arquivos `.exe` por motivos de segurança.
 
 > **Nota:** É perfeitamente normal o antivírus do Windows (Windows Defender) emitir um alerta na primeira vez que você ou sua equipe executarem o `.exe` em um computador novo. Isso acontece porque o arquivo não possui um "Certificado Digital" pago. Basta clicar em "Mais informações" e depois em "Executar assim mesmo".

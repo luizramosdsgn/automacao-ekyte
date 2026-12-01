@@ -2,7 +2,7 @@
 
 
 a = Analysis(
-    ['app_web.py'],
+    ['app-ekyte.py'],
     pathex=[],
     binaries=[],
     datas=[('web', 'web')],
@@ -22,7 +22,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='app_web',
+    name='app-ekyte',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

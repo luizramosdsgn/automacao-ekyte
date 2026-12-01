@@ -145,26 +145,3 @@ function restaurarBotoes() {
     document.getElementById("btn-pasta").disabled = false;
     document.getElementById("btn-formatar").disabled = false;
 }
-
-eel.expose(pedirAguardoTimeout);
-function pedirAguardoTimeout() {
-    return new Promise((resolve) => {
-        const modal = document.getElementById("modal-timeout");
-        const btnEsperar = document.getElementById("btn-timeout-esperar");
-        const btnCancelar = document.getElementById("btn-timeout-cancelar");
-        modal.classList.remove("hidden");
-
-        function finalizar(resultado) {
-            modal.classList.add("hidden");
-            btnEsperar.removeEventListener("click", onEsperar);
-            btnCancelar.removeEventListener("click", onCancelar);
-            resolve(resultado);
-        }
-
-        function onEsperar() { finalizar(true); }
-        function onCancelar() { finalizar(false); }
-
-        btnEsperar.addEventListener("click", onEsperar);
-        btnCancelar.addEventListener("click", onCancelar);
-    });
-}

@@ -24,9 +24,9 @@ O processo manual de cadastrar postagens no eKyte envolve repetição exaustiva:
 
 ## 2. Arquitetura do Projeto
 
-O projeto utiliza uma **interface Web servida localmente via Eel** (`app_web.py` + `web/`):
+O projeto utiliza uma **interface Web servida localmente via Eel** (`app-ekyte.py` + `web/`):
 
-### 2.1 `app_web.py` + `web/` — Aplicação Web (Eel)
+### 2.1 `app-ekyte.py` + `web/` — Aplicação Web (Eel)
 
 - Interface HTML/CSS/JS servida pelo **Eel** (Python ↔ JavaScript bridge)
 - Janela: 900×750
@@ -159,12 +159,12 @@ A execução ocorre em **thread separada** para não travar a interface:
 10. Exibe "AUTOMAÇÃO FINALIZADA"
 ```
 
-### Mecanismo de Parada e Timeout
+### Mecanismo de Parada e Upload
 
 - Flag `stop_requested` verificada em pontos estratégicos (`verificar_parada()`)
 - Lança `InterruptedError` para interromper a thread imediatamente
 - Interface reflete o estado: botão muda para "CANCELANDO..." → restaura
-- **Modal de Timeout (`aguardar_com_retry()`):** Quando o upload de imagens excede o tempo limite (60s), em vez de encerrar com erro, o Python solicita decisão via `eel.pedirAguardoTimeout()`, exibindo uma modal na interface com as opções **"Esperar mais 60s"** (retoma a espera de onde parou) ou **"Cancelar automação"**.
+- **Upload sem limite de tempo (`aguardar_sem_limite()`):** Os uploads de imagens aguardam a conclusão sem timeout fixo, verificando `verificar_parada()` periodicamente para permitir cancelamento manual a qualquer momento.
 
 ---
 
@@ -172,12 +172,11 @@ A execução ocorre em **thread separada** para não travar a interface:
 
 ### Python → JavaScript (eel.js)
 
-| Função JS                            | Propósito                                 |
-| ------------------------------------ | ----------------------------------------- |
-| `eel.atualizarLog(msg)`              | Adiciona mensagem ao terminal             |
-| `eel.atualizarProgresso(pct, texto)` | Atualiza barra de progresso               |
-| `eel.restaurarBotoes()`              | Restaura estado dos botões                |
-| `eel.pedirAguardoTimeout()`          | Exibe modal de timeout e retorna decisão  |
+| Função JS                            | Propósito                     |
+| ------------------------------------ | ----------------------------- |
+| `eel.atualizarLog(msg)`              | Adiciona mensagem ao terminal |
+| `eel.atualizarProgresso(pct, texto)` | Atualiza barra de progresso   |
+| `eel.restaurarBotoes()`              | Restaura estado dos botões    |
 
 ### JavaScript → Python (@eel.expose)
 
@@ -199,7 +198,7 @@ A execução ocorre em **thread separada** para não travar a interface:
 | --------------- | ------------- | ------------------------------- |
 | `playwright`    | ≥ 1.40.0      | Automação de navegador          |
 | `pyinstaller`   | ≥ 6.0.0       | Build do .exe                   |
-| `eel`           | ≥ 0.18.2      | Bridge Python↔HTML (app_web.py) |
+| `eel`           | ≥ 0.18.2      | Bridge Python↔HTML (app-ekyte.py) |
 | `setuptools`    | ≥ 84.0.0      | Build tools                     |
 
 ### Requisitos do Sistema
@@ -216,14 +215,14 @@ A execução ocorre em **thread separada** para não travar a interface:
 
 ```
 automacao-ekyte/
-├── app_web.py            # Aplicação principal (Eel + Playwright)
+├── app-ekyte.py          # Aplicação principal (Eel + Playwright)
 ├── web/
 │   ├── index.html        # Interface HTML
 │   ├── style.css         # Estilos (Dashboard Style)
 │   └── script.js         # Lógica frontend
 ├── config.json           # Configurações salvas do usuário
 ├── requirements.txt      # Dependências Python
-├── app_web.spec          # Build spec do PyInstaller
+├── app-ekyte.spec        # Build spec do PyInstaller
 ├── design.md             # Guia visual do projeto
 ├── guia_de_compilacao.md # Guia de compilação (.exe)
 ├── README.md             # Documentação principal
@@ -237,7 +236,7 @@ automacao-ekyte/
 ```powershell
 $env:PLAYWRIGHT_BROWSERS_PATH="0"
 python -m playwright install chromium
-python -m PyInstaller --noconsole --onefile --collect-all playwright --add-data "web;web" app_web.py
+python -m PyInstaller --noconsole --onefile --collect-all playwright --add-data "web;web" app-ekyte.py
 ```
 
 ---

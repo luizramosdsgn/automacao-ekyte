@@ -1,5 +1,5 @@
 /* ============================================
-   ROBÔ EKYTE WEB — Dashboard Style
+   APP EKYTE — Dashboard Style
    Palette: #242424 / #2b2b2b / #3179FF / #10b981 / #ef4444
    ============================================ */
 
@@ -489,56 +489,6 @@ textarea {
 
 .toggle-switch input:checked + .slider:before {
     transform: translateX(16px);
-}
-
-/* ---------- MODAL TIMEOUT ---------- */
-.modal-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, .6);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 9999;
-    backdrop-filter: blur(4px);
-}
-
-.modal-box {
-    background: var(--bg-card);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--radius-lg);
-    padding: 28px 32px;
-    max-width: 420px;
-    width: 90%;
-    box-shadow: var(--shadow-card);
-    text-align: center;
-}
-
-.modal-box h3 {
-    font-size: 18px;
-    font-weight: 700;
-    color: var(--text-primary);
-    margin-bottom: 8px;
-}
-
-.modal-box p {
-    font-size: 14px;
-    color: var(--text-secondary);
-    margin-bottom: 20px;
-    line-height: 1.5;
-}
-
-.modal-actions {
-    display: flex;
-    gap: 12px;
-    justify-content: center;
-}
-
-.modal-btn {
-    padding: 10px 18px;
-    font-size: 13px;
-    margin-top: 0;
-    flex: 1;
 }
 
 /* ---------- UTILITY ---------- */
