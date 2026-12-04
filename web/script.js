@@ -137,6 +137,7 @@ function atualizarProgresso(porcentagem, texto) {
 
 eel.expose(restaurarBotoes);
 function restaurarBotoes() {
+    fecharPromptInline();
     document.getElementById("btn-iniciar").classList.remove("hidden");
     const btnParar = document.getElementById("btn-parar");
     btnParar.classList.add("hidden");
@@ -144,4 +145,49 @@ function restaurarBotoes() {
     btnParar.disabled = false;
     document.getElementById("btn-pasta").disabled = false;
     document.getElementById("btn-formatar").disabled = false;
+}
+
+function responderPrompt(ok) {
+    const input = document.getElementById("inline-prompt-input");
+    const valor = input.classList.contains("hidden") ? "" : input.value;
+    fecharPromptInline();
+    eel.responder_prompt_py(ok, valor)();
+}
+
+eel.expose(fecharPromptInline);
+function fecharPromptInline() {
+    document.getElementById("inline-prompt").classList.add("hidden");
+}
+
+eel.expose(mostrarPromptInline);
+function mostrarPromptInline(cfg) {
+    const box = document.getElementById("inline-prompt");
+    const input = document.getElementById("inline-prompt-input");
+    const btnOk = document.getElementById("inline-prompt-confirmar");
+    const btnCancel = document.getElementById("inline-prompt-cancelar");
+
+    document.getElementById("inline-prompt-titulo").innerText = cfg.titulo || "";
+    document.getElementById("inline-prompt-msg").innerText = cfg.mensagem || "";
+    btnOk.innerText = cfg.textoConfirmar || "Sim";
+    btnCancel.innerText = cfg.textoCancelar || "Não";
+
+    btnOk.onclick = () => responderPrompt(true);
+    btnCancel.onclick = () => responderPrompt(false);
+
+    if (cfg.tipo === "input") {
+        input.value = cfg.valorInicial || "";
+        input.classList.remove("hidden");
+        input.onkeydown = (e) => {
+            if (e.key === "Enter") responderPrompt(true);
+            else if (e.key === "Escape") responderPrompt(false);
+        };
+        box.classList.remove("hidden");
+        input.focus();
+        input.select();
+    } else {
+        input.classList.add("hidden");
+        input.onkeydown = null;
+        box.classList.remove("hidden");
+        btnOk.focus();
+    }
 }

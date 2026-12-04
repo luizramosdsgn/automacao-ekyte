@@ -7,7 +7,7 @@ import json
 import base64
 import threading
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog
+from tkinter import filedialog
 import eel
 from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeout
 
@@ -50,12 +50,35 @@ def instalar_chromium_se_necessario(avisar):
 
 stop_requested = False
 is_running = False
+_prompt_state = {"done": True, "ok": False, "valor": ""}
 
 eel.init('web')
 
 def log_to_ui(mensagem):
     print(mensagem)
     eel.atualizarLog(mensagem)
+
+@eel.expose
+def responder_prompt_py(ok, valor=""):
+    _prompt_state["ok"] = bool(ok)
+    _prompt_state["valor"] = valor or ""
+    _prompt_state["done"] = True
+
+def pedir_prompt_inline(titulo, mensagem, tipo="confirm", valor_inicial="", texto_confirmar="Sim", texto_cancelar="Não"):
+    _prompt_state.update({"done": False, "ok": False, "valor": ""})
+    eel.mostrarPromptInline({
+        "titulo": titulo,
+        "mensagem": mensagem,
+        "tipo": tipo,
+        "valorInicial": valor_inicial,
+        "textoConfirmar": texto_confirmar,
+        "textoCancelar": texto_cancelar,
+    })
+    while not _prompt_state["done"]:
+        eel.sleep(0.05)
+    if tipo == "input":
+        return _prompt_state["valor"] if _prompt_state["ok"] else None
+    return _prompt_state["ok"]
 
 # ==========================================
 # EXPORTS (Chamadas do JavaScript)
@@ -129,6 +152,10 @@ def selecionar_pasta_py():
 def parar_automacao_py():
     global stop_requested
     stop_requested = True
+    if not _prompt_state["done"]:
+        _prompt_state["ok"] = False
+        _prompt_state["done"] = True
+        eel.fecharPromptInline()
     log_to_ui("⚠️ Solicitação de parada recebida. Interrompendo imediatamente...")
 
 @eel.expose
@@ -202,27 +229,19 @@ def padronizar_texto_py(conteudo, pasta_imagens):
                     m = re.search(r"\d{2}-(\d{2})\.", arq)
                     if m:
                         mes_inferido = m.group(1)
-                        root = tk.Tk()
-                        root.withdraw()
-                        root.attributes('-topmost', True)
-                        msg = f"Identificamos postagens sem mês.\n\nLocalizamos o mês '{mes_inferido}' na sua pasta.\nDeseja aplicá-lo?"
-                        if messagebox.askyesno("Mês Ausente", msg):
+                        msg = f"Identificamos postagens sem mês.\nLocalizamos o mês '{mes_inferido}' na sua pasta.\nDeseja aplicá-lo?"
+                        if pedir_prompt_inline("Mês Ausente", msg):
                             mes_escolhido = mes_inferido
-                        root.destroy()
                         break
             
             if not mes_escolhido:
-                root = tk.Tk()
-                root.withdraw()
-                root.attributes('-topmost', True)
-                try:
-                    resposta = simpledialog.askstring(
-                        "Mês Ausente",
-                        "Qual mês devemos usar para as datas que estão faltando? (Ex: 10)",
-                        parent=root,
-                    )
-                finally:
-                    root.destroy()
+                resposta = pedir_prompt_inline(
+                    "Mês Ausente",
+                    "Qual mês devemos usar para as datas que estão faltando? (Ex: 10)",
+                    tipo="input",
+                    texto_confirmar="Aplicar",
+                    texto_cancelar="Cancelar",
+                )
 
                 if resposta and resposta.strip().isdigit():
                     mes_escolhido = resposta.strip().zfill(2)
@@ -267,18 +286,16 @@ def iniciar_automacao_py(email, senha, pasta, texto, modo_invisivel, criar_taref
     equipe_selecionada = "Equipe 1"
     
     if criar_tarefas:
-        root = tk.Tk()
-        root.withdraw()
-        root.attributes('-topmost', True)
-        resposta_equipe = simpledialog.askstring(
+        resposta_equipe = pedir_prompt_inline(
             "Seleção de Equipe",
             "Qual equipe deve ser utilizada para criar as tarefas? (Ex: Equipe 1, Equipe 2)",
-            initialvalue="Equipe 1",
-            parent=root
+            tipo="input",
+            valor_inicial="Equipe 1",
+            texto_confirmar="Confirmar",
+            texto_cancelar="Cancelar",
         )
-        root.destroy()
         
-        if not resposta_equipe:
+        if not resposta_equipe or not resposta_equipe.strip():
             log_to_ui("🛑 Automação cancelada. A equipe não foi informada.")
             eel.restaurarBotoes()
             return
@@ -288,31 +305,21 @@ def iniciar_automacao_py(email, senha, pasta, texto, modo_invisivel, criar_taref
     qtd_story = sum(1 for t in tarefas_preview for f in t['tipos_formulario'] if any(x in f.lower() for x in ['story', 'reel', 'tiktok', 'short']) and 'carrossel' not in f.lower())
     qtd_carrossel = sum(1 for t in tarefas_preview for f in t['tipos_formulario'] if 'carrossel' in f.lower())
 
-    root = tk.Tk()
-    root.withdraw()
-    root.attributes('-topmost', True)
     modo_texto = f"CRIANDO NOVAS TAREFAS ({equipe_selecionada})" if criar_tarefas else "EDITANDO TEMPLATES EXISTENTES [ROBO]"
     msg_resumo = (
         f"Modo: {modo_texto}\n\n"
-        f"Foram identificadas {len(tarefas_preview)} postagem(ns).\n\n"
-        f"Formulários gerados:\n"
-        f"   • Feed: {qtd_feed}\n"
-        f"   • Stories/Reels: {qtd_story}\n"
-        f"   • Carrossel: {qtd_carrossel}\n\n"
+        f"Foram identificadas {len(tarefas_preview)} postagem(ns).\n"
+        f"• Feed: {qtd_feed} | Stories/Reels: {qtd_story} | Carrossel: {qtd_carrossel}\n\n"
         "Deseja iniciar a automação?"
     )
-    if not messagebox.askyesno("Resumo das Tarefas", msg_resumo, icon="info"):
+    if not pedir_prompt_inline("Resumo das Tarefas", msg_resumo):
         log_to_ui("🛑 Automação cancelada pelo usuário no resumo.")
         eel.restaurarBotoes()
-        root.destroy()
         return
 
     if not pre_check_imagens(tarefas_preview, pasta):
         eel.restaurarBotoes()
-        root.destroy()
         return
-        
-    root.destroy()
     stop_requested = False
     is_running = True
     eel.atualizarProgresso(0, "0%")
@@ -366,18 +373,12 @@ def pre_check_imagens(tarefas, pasta_imagens):
                 faltando.append(f"  • {task['nome']} ({tipo_curto})")
 
     if faltando:
-        root = tk.Tk()
-        root.withdraw()
-        root.attributes('-topmost', True)
         lista_txt = "\n".join(faltando)
         msg = f"⚠️ Faltam imagens para {len(faltando)} formulário(s):\n\n{lista_txt}\n\nDeseja continuar mesmo assim?"
-        res = messagebox.askyesno("Pré-Check", msg, icon="warning")
-        root.destroy()
-        if not res:
+        if not pedir_prompt_inline("Pré-Check", msg):
             log_to_ui("🛑 Automação cancelada (imagens faltando).")
             return False
-        else:
-            log_to_ui(f"⚠️ Continuado sem {len(faltando)} imagem(ns).")
+        log_to_ui(f"⚠️ Continuado sem {len(faltando)} imagem(ns).")
     return True
 
 def identificar_tipos_formulario(texto):
