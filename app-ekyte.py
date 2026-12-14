@@ -18,6 +18,16 @@ else:
 CONFIG_FILE = os.path.join(_BASE_DIR, "config.json")
 IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp")
 CAROUSEL_MIN_IMAGES = 2
+from datetime import datetime
+
+PADRAO_HEADER_M2 = re.compile(
+    r"^dia\s+(\d{1,2})(?:\s*/\s*(\d{1,2}))?\s*[-–—]\s*([^:\n]+?)(?:\s*:(.*))?$",
+    flags=re.IGNORECASE,
+)
+PADRAO_TAGS_M1 = re.compile(
+    r"(IDEIA/OBJETIVO DO CONTEÚDO:|TEMA:|HEADLINE:|DATA DA PUBLICAÇÃO:|DATA DA POSTAGEM:)",
+    flags=re.IGNORECASE,
+)
 
 def chave_ordenacao_natural(valor):
     return tuple(
@@ -159,62 +169,108 @@ def parar_automacao_py():
     log_to_ui("⚠️ Solicitação de parada recebida. Interrompendo imediatamente...")
 
 @eel.expose
+def detectar_modelo_texto(conteudo):
+    linhas = [l.strip() for l in conteudo.split("\n") if l.strip()]
+    tem_m1 = any(PADRAO_TAGS_M1.search(l) for l in linhas)
+    tem_m2 = any(PADRAO_HEADER_M2.match(l) for l in linhas)
+    if tem_m2 and not tem_m1:
+        return "modelo2"
+    return "modelo1"
+
+@eel.expose
 def padronizar_texto_py(conteudo, pasta_imagens):
     if not conteudo:
         log_to_ui("⚠️ Cole o texto na caixa antes de clicar em Padronizar.")
         return ""
-    
+
     try:
+        modelo = detectar_modelo_texto(conteudo)
+
         def formata_quebras(linha_texto):
             tags = ["IDEIA/OBJETIVO DO CONTEÚDO:", "TEMA:", "HEADLINE:", "LEGENDA:"]
             for tag in tags:
                 padrao = re.compile(f"(?<!^)({re.escape(tag)})", flags=re.IGNORECASE)
                 linha_texto = padrao.sub(r"\n\1", linha_texto)
+            if modelo == "modelo2":
+                linha_texto = re.sub(
+                    r"(?<!^)\s+(SLIDE\s+\d+)",
+                    r"\n\1",
+                    linha_texto,
+                    flags=re.IGNORECASE,
+                )
             return linha_texto
 
         novo_conteudo = []
-        for linha in conteudo.split('\n'):
+        for linha in conteudo.split("\n"):
             linha = linha.strip()
             if linha:
-                novo_conteudo.extend(formata_quebras(linha).split('\n'))
+                novo_conteudo.extend(formata_quebras(linha).split("\n"))
 
         texto_limpo = []
         precisa_mes = False
-        
+
         for linha in novo_conteudo:
             linha = linha.strip()
             if not linha:
                 continue
-                
+
+            if modelo == "modelo2":
+                match_m2 = PADRAO_HEADER_M2.match(linha)
+                if match_m2:
+                    dia = match_m2.group(1).zfill(2)
+                    mes = match_m2.group(2)
+                    formato = re.sub(r"\s+", " ", match_m2.group(3)).strip().upper()
+                    resto = (match_m2.group(4) or "").strip()
+
+                    if mes:
+                        data_str = f"{dia}/{mes.zfill(2)}"
+                    else:
+                        precisa_mes = True
+                        data_str = f"{dia}/[MES]"
+
+                    if texto_limpo and texto_limpo[-1] != "":
+                        texto_limpo.append("")
+
+                    cabecalho = f"DIA {data_str} — {formato}:"
+                    if resto:
+                        cabecalho += f" {resto}"
+                    texto_limpo.append(cabecalho)
+                    continue
+
+                texto_limpo.append(linha)
+                continue
+
+            # Modelo 1 (fluxo original preservado)
             linha_lower = linha.lower()
             if linha_lower.startswith(("data da publicação", "data da postagem", "dia ", "dia\t", "post ")):
-                match_data = re.search(r'(\d{1,2})(?:\s*/\s*(\d{1,2}))?', linha)
+                match_data = re.search(r"(\d{1,2})(?:\s*/\s*(\d{1,2}))?", linha)
                 if not match_data:
                     texto_limpo.append(linha)
                     continue
-                    
+
                 dia = match_data.group(1).zfill(2)
                 mes = match_data.group(2)
-                
+
                 if mes:
                     mes = mes.zfill(2)
                     nova_data = f"DATA DA PUBLICAÇÃO: {dia}/{mes}"
                 else:
                     precisa_mes = True
                     nova_data = f"DATA DA PUBLICAÇÃO: {dia}/[MES]"
-                    
+
                 if texto_limpo and texto_limpo[-1] != "":
-                    texto_limpo.append("") 
-                    
+                    texto_limpo.append("")
+
                 texto_limpo.append(nova_data)
-                
+
                 fim_da_data_index = match_data.end()
                 resto_da_linha = linha[fim_da_data_index:].strip()
-                
-                resto_da_linha = re.sub(r'^(-\s*criativo feed\s*:?|:\s*|-\s*)', '', resto_da_linha, flags=re.IGNORECASE).strip()
-                if resto_da_linha.startswith(':'):
+                resto_da_linha = re.sub(
+                    r"^(-\s*criativo feed\s*:?|:\s*|-\s*)", "", resto_da_linha, flags=re.IGNORECASE
+                ).strip()
+                if resto_da_linha.startswith(":"):
                     resto_da_linha = resto_da_linha[1:].strip()
-                    
+
                 if resto_da_linha:
                     texto_limpo.append(resto_da_linha)
             else:
@@ -233,7 +289,7 @@ def padronizar_texto_py(conteudo, pasta_imagens):
                         if pedir_prompt_inline("Mês Ausente", msg):
                             mes_escolhido = mes_inferido
                         break
-            
+
             if not mes_escolhido:
                 resposta = pedir_prompt_inline(
                     "Mês Ausente",
@@ -248,10 +304,11 @@ def padronizar_texto_py(conteudo, pasta_imagens):
                 else:
                     log_to_ui("Padronização parcial: mês não informado.")
                     mes_escolhido = "[MES]"
-                    
+
             texto_final = texto_final.replace("[MES]", mes_escolhido)
 
-        log_to_ui("✨ Texto padronizado com sucesso! Revise antes de iniciar.")
+        nome_modelo = "Modelo 2 (DIA — FORMATO)" if modelo == "modelo2" else "Modelo 1 (DATA DA PUBLICAÇÃO)"
+        log_to_ui(f"✨ Texto padronizado ({nome_modelo})! Revise antes de iniciar.")
         return texto_final
     except Exception as e:
         log_to_ui(f"❌ Erro ao padronizar: {str(e)}")
@@ -328,6 +385,16 @@ def iniciar_automacao_py(email, senha, pasta, texto, modo_invisivel, criar_taref
     thread = threading.Thread(target=rodar_automacao_core, args=(email, senha, pasta, texto, modo_invisivel, criar_tarefas, equipe_selecionada))
     thread.start()
 
+    ano_detectado = extrair_ano_da_pasta(pasta)
+    modo_texto = f"CRIANDO NOVAS TAREFAS ({equipe_selecionada})" if criar_tarefas else "EDITANDO TEMPLATES EXISTENTES [ROBO]"
+    msg_resumo = (
+        f"Modo: {modo_texto}\n"
+        f"Ano detectado: {ano_detectado}\n\n"
+        f"Foram identificadas {len(tarefas_preview)} postagem(ns).\n"
+        f"• Feed: {qtd_feed} | Stories/Reels: {qtd_story} | Carrossel: {qtd_carrossel}\n\n"
+        "Deseja iniciar a automação?"
+    )
+
 # ==========================================
 # LÓGICA ESTRUTURAL
 # ==========================================
@@ -394,24 +461,116 @@ def identificar_tipos_formulario(texto):
         return ["Post Único: Story, Reel, Short, TikTok"]
     return ["Post Único: Feed"]
 
+def extrair_ano_da_pasta(caminho_pasta):
+    try:
+        caminho_limpo = caminho_pasta.replace("/", "\\")
+        partes = [p.strip() for p in caminho_limpo.split("\\") if p.strip()]
+        # Prioriza diretório com nome exato de ano (ex: \2027\) do final para o início
+        for parte in reversed(partes):
+            if re.fullmatch(r"20\d{2}", parte):
+                return parte
+        # Fallback: ano embutido em algum nome de pasta (ex: "Planejamento 2027")
+        for parte in reversed(partes):
+            match = re.search(r"\b(20\d{2})\b", parte)
+            if match:
+                return match.group(1)
+    except Exception as e:
+        log_to_ui(f"⚠️ Erro ao extrair ano da pasta: {e}")
+    return str(datetime.now().year)
+
+def alterar_executor_criacao(page, email_executor):
+    email_limpo = (email_executor or "").strip()
+    if not email_limpo:
+        return
+
+    log_to_ui(f"👤 Verificando executor da etapa 'Criação' ({email_limpo})...")
+    etapa_criacao = page.locator("div.flow-phase-container-item").filter(
+        has=page.locator("div.phase-name[title='Criação']")
+    ).first
+    etapa_criacao.wait_for(state="visible", timeout=10000)
+
+    btn_executor = etapa_criacao.locator("div.executor[title='Alterar executor']").first
+    executor_atual = (btn_executor.inner_text() or "").strip().lower()
+    if email_limpo.lower() in executor_atual:
+        log_to_ui("✅ Executor da etapa 'Criação' já corresponde ao e-mail.")
+        return
+
+    btn_executor.click(force=True)
+    page.wait_for_timeout(800)
+
+    campo_busca = etapa_criacao.locator("input[name='Select-card-search']").first
+    try:
+        campo_busca.wait_for(state="visible", timeout=3000)
+    except PlaywrightTimeout:
+        campo_busca = page.locator("input[placeholder='Buscar executor']").first
+        campo_busca.wait_for(state="visible", timeout=5000)
+
+    campo_busca.fill("")
+    campo_busca.type(email_limpo, delay=60)
+    page.wait_for_timeout(1200)
+
+    item_resultado = etapa_criacao.locator("div.Item div.item-template").first
+    try:
+        item_resultado.wait_for(state="visible", timeout=3000)
+    except PlaywrightTimeout:
+        item_resultado = page.locator("div.Item.active div.item-template").first
+        item_resultado.wait_for(state="visible", timeout=5000)
+
+    item_resultado.click(force=True)
+    page.wait_for_timeout(1000)
+    log_to_ui("✅ Executor da etapa 'Criação' atualizado.")
+
 def extrair_dados_do_texto(conteudo):
-    blocos = conteudo.split("DATA DA PUBLICAÇÃO:")[1:] 
+    padrao_inicio_bloco = re.compile(
+        r"(?m)^(?=(?:DATA DA PUBLICAÇÃO:|DIA\s+\d{1,2}/\d{1,2}\s*[-–—]))",
+        flags=re.IGNORECASE,
+    )
+    blocos = [b.strip() for b in padrao_inicio_bloco.split(conteudo) if b.strip()]
     tarefas = []
+
     for bloco in blocos:
-        texto_completo = "DATA DA PUBLICAÇÃO:" + bloco.strip()
-        if "vídeo" in texto_completo.lower() or "video" in texto_completo.lower():
-            log_to_ui("Tarefa ignorada (conteúdo em vídeo detectado).")
-            continue 
-        data_match = re.search(r'(\d{2}/\d{2})', bloco)
-        if data_match:
-            data_formatada = data_match.group(1) 
-            nome_tarefa = data_formatada.replace('/', '-') 
+        primeira_linha = bloco.split("\n", 1)[0].strip()
+        match_m2 = PADRAO_HEADER_M2.match(primeira_linha)
+
+        # Modelo 2: DIA DD/MM — FORMATO: ...
+        if match_m2 and match_m2.group(2):
+            dia = match_m2.group(1).zfill(2)
+            mes = match_m2.group(2).zfill(2)
+            formato = match_m2.group(3).strip().lower()
+
+            if "vídeo" in formato or "video" in formato:
+                log_to_ui(f"Tarefa {dia}-{mes} ignorada (formato em vídeo detectado no cabeçalho).")
+                continue
+
+            data_formatada = f"{dia}/{mes}"
+            nome_tarefa = f"{dia}-{mes}"
+            palavras_formato = ("feed", "story", "stories", "storie", "carrossel", "carousel")
+            fonte_tipo = formato if any(p in formato for p in palavras_formato) else bloco
+
             tarefas.append({
                 "nome": nome_tarefa,
                 "data": data_formatada,
-                "descricao": texto_completo,
-                "tipos_formulario": identificar_tipos_formulario(texto_completo) 
+                "descricao": bloco,
+                "tipos_formulario": identificar_tipos_formulario(fonte_tipo),
             })
+            continue
+
+        # Modelo 1: DATA DA PUBLICAÇÃO: DD/MM
+        if primeira_linha.upper().startswith("DATA DA PUBLICAÇÃO:"):
+            if "vídeo" in bloco.lower() or "video" in bloco.lower():
+                log_to_ui("Tarefa ignorada (conteúdo em vídeo detectado).")
+                continue
+            data_match = re.search(r"(\d{2}/\d{2})", primeira_linha) or re.search(r"(\d{2}/\d{2})", bloco)
+            if data_match:
+                data_formatada = data_match.group(1)
+                nome_tarefa = data_formatada.replace("/", "-")
+                tarefas.append({
+                    "nome": nome_tarefa,
+                    "data": data_formatada,
+                    "descricao": bloco,
+                    "tipos_formulario": identificar_tipos_formulario(bloco),
+                })
+
     return tarefas
 
 def buscar_imagens(nome_tarefa, tipo_form, pasta_imagens):
@@ -543,6 +702,9 @@ def rodar_automacao_core(email, senha, pasta_imagens, conteudo_texto, modo_invis
         tarefas = extrair_dados_do_texto(conteudo_texto)
         total_tarefas = len(tarefas)
 
+        ano_tarefas = extrair_ano_da_pasta(pasta_imagens)
+        log_to_ui(f"📅 Ano das tarefas definido pela pasta: {ano_tarefas}")
+
         log_to_ui("Inicializando o motor de automação...")
         instalar_chromium_se_necessario(log_to_ui)
 
@@ -662,6 +824,15 @@ def rodar_automacao_core(email, senha, pasta_imagens, conteudo_texto, modo_invis
                 log_to_ui("Acessando aba Fluxo de Trabalho...")
                 page.locator("div.tab").filter(has_text=re.compile(r"Fluxo de trabalho", re.IGNORECASE)).first.click(force=True)
                 page.wait_for_timeout(1500)
+
+                log_to_ui("Acessando aba Fluxo de Trabalho...")
+                page.locator("div.tab").filter(has_text=re.compile(r"Fluxo de trabalho", re.IGNORECASE)).first.click(force=True)
+                page.wait_for_timeout(1500)
+
+                verificar_parada()
+                alterar_executor_criacao(page, email)
+
+                page.locator("button.btn-primary", has_text=re.compile(r"^Criar$")).first.click()
                 
                 page.locator("button.btn-primary", has_text=re.compile(r"^Criar$")).first.click()
                 
@@ -716,7 +887,7 @@ def rodar_automacao_core(email, senha, pasta_imagens, conteudo_texto, modo_invis
                 page.keyboard.press("Enter")
                 
                 page.locator(".body-item-taskduedate").click()
-                page.locator("#input-taskDueDate").fill(task['data'] + "/2026")
+                page.locator("#input-taskDueDate").fill(f"{task['data']}/{ano_tarefas}")
                 page.keyboard.press("Enter")
                 
                 verificar_parada()
