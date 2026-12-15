@@ -260,7 +260,6 @@ body {
     padding: 14px;
     font-size: 14px;
     font-weight: 700;
-    border-radius: var(--radius-md);
     letter-spacing: .3px;
     margin-top: auto;
 }
@@ -325,7 +324,6 @@ body {
     padding: 8px 14px;
     font-size: 12px;
     font-weight: 700;
-    border-radius: var(--radius-md);
     letter-spacing: .3px;
 }
 
@@ -530,6 +528,7 @@ textarea {
     flex: 1;
     padding: 9px 10px;
     font-size: 12px;
+    border-radius: var(--radius-sm);
     margin-top: 0;
 }
 
